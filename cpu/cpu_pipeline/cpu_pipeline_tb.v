@@ -1,4 +1,5 @@
 `include "../data_memory_module/data_memory.v"
+`include "../DMA/dma_top.v"
 `include "../instruction_memory_module/instruction_memory.v"
 `include "cpu_pipeline.v"
 
@@ -8,8 +9,19 @@ reg RESET, CLK;
 wire INST_MEM_READ, DATA_MEM_BUSYWAIT, DATA_MEM_READ, DATA_MEM_WRITE, INST_MEM_BUSYWAIT;
 wire [127:0] INST_MEM_READDATA, DATA_MEM_READDATA, DATA_MEM_WRITEDATA;
 wire [27:0] INST_MEM_ADDRESS, DATA_MEM_ADDRESS;
+
+wire dma_we;
+wire [4:0] dma_addr;
+wire [31:0] dma_wdata, dma_rdata;
     
-cpu_pipeline cpu(RESET, CLK, INST_MEM_READDATA, DATA_MEM_READDATA, DATA_MEM_WRITEDATA, INST_MEM_READ, DATA_MEM_BUSYWAIT, DATA_MEM_READ, DATA_MEM_WRITE, INST_MEM_ADDRESS, DATA_MEM_ADDRESS, INST_MEM_BUSYWAIT);
+cpu_pipeline cpu(RESET, CLK, INST_MEM_READDATA, DATA_MEM_READDATA, DATA_MEM_WRITEDATA, INST_MEM_READ, DATA_MEM_BUSYWAIT, DATA_MEM_READ, DATA_MEM_WRITE, INST_MEM_ADDRESS, DATA_MEM_ADDRESS, INST_MEM_BUSYWAIT, dma_we, dma_addr, dma_wdata, dma_rdata);
+
+// the DMA's memory side isn't connected until Task 6
+dma_top dma(.clk(clk), .rst_n(~rst),
+            .we(dma_we), .addr(dma_addr), .wdata(dma_wdata), .rdata(dma_rdata),
+            .m_addr(), .m_req(), .m_we(), .m_wdata(),
+            .m_rdata(32'b0), .mem_busywait(1'b0));
+
 
 data_memory d_mem(CLK, RESET, DATA_MEM_READ, DATA_MEM_WRITE, DATA_MEM_ADDRESS, DATA_MEM_WRITEDATA, DATA_MEM_READDATA, DATA_MEM_BUSYWAIT);
 
