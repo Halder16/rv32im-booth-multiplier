@@ -31,7 +31,8 @@ module id_ex_pipeline_reg(
     OUT_REG_WRITE_EN,
     CLK, 
     RESET,
-    BUSYWAIT);
+    BUSYWAIT,
+    FLUSH);
 
     //declare the ports
     input [4:0] IN_ALU_OP, IN_INSTRUCTION;
@@ -48,7 +49,7 @@ module id_ex_pipeline_reg(
         IN_REG_WRITE_EN,
         CLK, 
         RESET, 
-        BUSYWAIT;
+        BUSYWAIT, FLUSH;
 
     output reg [4:0] OUT_ALU_OP, OUT_INSTRUCTION;
     output reg [2:0] OUT_BRANCH_JUMP;
@@ -106,6 +107,13 @@ module id_ex_pipeline_reg(
             OUT_READ_WRITE <= IN_READ_WRITE;
             OUT_WB_SEL <= IN_WB_SEL;
             OUT_REG_WRITE_EN <= IN_REG_WRITE_EN;
+
+            if (FLUSH) begin
+                OUT_REG_WRITE_EN <= 1'b0;
+                OUT_READ_WRITE <= 4'b0000;
+                OUT_BRANCH_JUMP <= 3'b010;   // means "not a branch"
+                OUT_ALU_OP <= 5'b00000;
+            end
         end
     end
 

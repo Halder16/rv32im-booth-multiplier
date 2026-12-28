@@ -14,8 +14,8 @@ module register_32bit (IN, OUT, RESET, CLK, BUSYWAIT);
     //write the input value to the register when the reset is low and when the clock is at a positive edge and busywait is low 
     //writting to the register has a #1 delay
     always @ (posedge CLK) begin
-        #1
-        if (!RESET & !BUSYWAIT)  OUT = IN;
+        #0;
+        if (!RESET & !BUSYWAIT)  OUT <= #1 IN;
     end
 
 endmodule

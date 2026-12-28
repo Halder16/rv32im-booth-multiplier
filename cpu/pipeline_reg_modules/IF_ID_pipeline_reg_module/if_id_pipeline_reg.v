@@ -5,11 +5,12 @@ module if_id_pipeline_reg(
     OUT_PC, 
     CLK, 
     RESET, 
-    BUSYWAIT);
+    BUSYWAIT,
+    FLUSH);
 
     //declare the ports
     input [31:0] IN_INSTRUCTION, IN_PC;
-    input CLK, RESET, BUSYWAIT;
+    input CLK, RESET, BUSYWAIT, FLUSH;
     output reg [31:0] OUT_INSTRUCTION, OUT_PC;
 
     //RESETTING output registers
@@ -29,6 +30,7 @@ module if_id_pipeline_reg(
         if (!BUSYWAIT) begin
             OUT_PC <= IN_PC;
             OUT_INSTRUCTION <= IN_INSTRUCTION;
+            if (FLUSH) OUT_INSTRUCTION <= 32'h00000013;
         end
     end
 
