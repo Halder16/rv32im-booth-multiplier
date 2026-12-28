@@ -23,15 +23,6 @@ integer byte_pos;
 integer idx0, idx1, byte_pos0, byte_pos1;
 integer idx_base, bp0, bp1, bp2, bp3;
 
-//set busywait if READ_WRITE[3] signal is 1
-always @ (READ_WRITE)
-begin
-    if (READ_WRITE[3]) 
-        BUSYWAIT = 1;
-    else
-        BUSYWAIT = 0;
-end
-
 //wires to store the extracted values depending on the index part of the address
 wire VALID_OUT, DIRTY_OUT;
 wire [127:0] DATA_OUT; // flattened 128-bit block
@@ -48,10 +39,13 @@ wire TAG_STATUS, HIT;
 assign #1 TAG_STATUS = (TAG_OUT == ADDRESS[31:8]) ? 1 : 0;
 assign HIT = VALID_OUT && TAG_STATUS;
 
-//clear busywait at positive clock edge and when there is a hit
-always @ (posedge CLK)
+//wait whenever there is an access and its data is not in the cache yet
+always @ (*)
 begin
-    if (HIT) BUSYWAIT = 0;
+    if (READ_WRITE[3] && !HIT)
+        BUSYWAIT = 1;
+    else
+        BUSYWAIT = 0;
 end
 
 //select data from offsets
@@ -128,7 +122,8 @@ begin
         if (HIT && READ_WRITE[3])
     begin
         #1;
-        DIRTY[ADDRESS[7:4]] = 1;
+        if (READ_WRITE == 4'b1011 || READ_WRITE == 4'b1110 || READ_WRITE == 4'b1111) // sb, sh, or sw
+            DIRTY[ADDRESS[7:4]] = 1;
         case (READ_WRITE)
             4'b1011 : begin
                 // byte write
