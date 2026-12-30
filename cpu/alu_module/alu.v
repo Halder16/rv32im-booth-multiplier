@@ -69,9 +69,9 @@ module alu(clk, rst, start, mode, DATA1, DATA2, RESULT, SELECT, ready, busy);
     assign  AND_RESULT = DATA1 & DATA2;       // bitwise logical AND
     assign  OR_RESULT = DATA1 | DATA2;        // bitwise logical OR
     assign  XOR_RESULT = DATA1 ^ DATA2;       // bitwise logical XOR
-    assign  SLL_RESULT = DATA1 << DATA2;      // Logical Left Shift
-    assign  SRL_RESULT = DATA1 >> DATA2;      // Logical Right Shift
-    assign  SRA_RESULT = DATA1 >>> DATA2;     // Arithmetic Right shift
+    assign  SLL_RESULT = DATA1 << DATA2[4:0];      // Logical Left Shift (only the low 5 bits count)
+    assign  SRL_RESULT = DATA1 >> DATA2[4:0];      // Logical Right Shift
+    assign  SRA_RESULT = $signed(DATA1) >>> DATA2[4:0];     // Arithmetic Right shift ($signed, so >>> copies the sign bit)
 
     // --> upper 32 bit
 
@@ -81,11 +81,21 @@ module alu(clk, rst, start, mode, DATA1, DATA2, RESULT, SELECT, ready, busy);
     assign  MULHU_RESULT = mul_res64[63:32]; //$unsigned(DATA1) * $unsigned(DATA2);     // Multiplication High Unsigned x Unsigned
     assign  MULHSU_RESULT = mul_res64[63:32]; //$signed(DATA1) * $unsigned(DATA2);     // Multiplication High Signed x UnSigned
 
-    // DIV --> should round towards zero
-    assign  DIV_RESULT = DATA1 / DATA2;                           // Division
-    assign  DIVU_RESULT = $unsigned(DATA1) / $unsigned(DATA2);    // Division Unsigned
-    assign  REM_RESULT = DATA1 % DATA2;       // Remainder
-    assign  REMU_RESULT = DATA1 % DATA2;      // Remainder Unsigned
+    // DIV --> rounds towards zero
+    // signed copies, so / and % treat the values as signed
+    wire signed [31:0] S_DATA1 = DATA1;
+    wire signed [31:0] S_DATA2 = DATA2;
+    wire [31:0] SIGNED_DIV = S_DATA1 / S_DATA2;
+    wire [31:0] SIGNED_REM = S_DATA1 % S_DATA2;
+
+    // two special cases that RISC-V defines
+    wire DIV_BY_ZERO = (DATA2 == 0);
+    wire DIV_OVERFLOW = (DATA1 == 32'h80000000) && (DATA2 == 32'hFFFFFFFF);   // -2^31 / -1 doesn't fit in 32 bits
+
+    assign  DIV_RESULT = DIV_BY_ZERO ? 32'hFFFFFFFF : DIV_OVERFLOW ? DATA1 : SIGNED_DIV;    // Division
+    assign  DIVU_RESULT = DIV_BY_ZERO ? 32'hFFFFFFFF : DATA1 / DATA2;                       // Division Unsigned
+    assign  REM_RESULT = DIV_BY_ZERO ? DATA1 : DIV_OVERFLOW ? 32'd0 : SIGNED_REM;           // Remainder
+    assign  REMU_RESULT = DIV_BY_ZERO ? DATA1 : DATA1 % DATA2;                              // Remainder Unsigned
 
     always @(*)
     begin

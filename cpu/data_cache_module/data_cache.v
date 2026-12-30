@@ -92,8 +92,8 @@ endfunction
 
 always @ (*) begin
     case(READ_WRITE)
-        4'b1000: DATA_BYTE = get_byte(DATA_OUT, ADDRESS[3:0]);
-        4'b1001: DATA_HALF = { get_byte(DATA_OUT, {ADDRESS[3:1],1'b1}), get_byte(DATA_OUT, {ADDRESS[3:1],1'b0}) };
+        4'b1000, 4'b1100: DATA_BYTE = get_byte(DATA_OUT, ADDRESS[3:0]);
+        4'b1001, 4'b1101: DATA_HALF = { get_byte(DATA_OUT, {ADDRESS[3:1],1'b1}), get_byte(DATA_OUT, {ADDRESS[3:1],1'b0}) };
         4'b1010: DATA_WORD = { get_byte(DATA_OUT, {ADDRESS[3:2],2'b11}), get_byte(DATA_OUT, {ADDRESS[3:2],2'b10}), get_byte(DATA_OUT, {ADDRESS[3:2],2'b01}), get_byte(DATA_OUT, {ADDRESS[3:2],2'b00}) };
         default: begin DATA_BYTE = 8'd0; DATA_HALF = 16'd0; DATA_WORD = 32'd0; end
     endcase
@@ -110,9 +110,9 @@ assign LH[31:16] = {16{DATA_HALF[15]}};
 
 assign LW = DATA_WORD;
 
-assign LBU = {24'd0, DATA_BYTE[31:24]};
+assign LBU = {24'd0, DATA_BYTE};
 
-assign LHU = {16'd0, DATA_HALF[31:16]};
+assign LHU = {16'd0, DATA_HALF};
 
 // output the data
 always @ (*) begin

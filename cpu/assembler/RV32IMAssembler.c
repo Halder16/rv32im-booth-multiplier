@@ -375,9 +375,11 @@ int encodeToFormat(FILE *fo, char *keyword, char *type, char *destination_regist
     else if (strcmp(type, "J_TYPE") == 0)
     {
         char j_immediate[21] = "";
-        char j_imm18_0[19] = "";
-        strncpy(j_imm18_0, immediateRef + (31 - 18), 19);
-        sprintf(j_immediate, "%c%.19s", immediateRef[0], j_imm18_0);
+        // the number in the program counts instructions, RISC-V counts bytes: so multiply by 4
+        // (these are bits 20 to 1 of the byte distance, so that's one extra 0 at the end)
+        char j_imm17_0[19] = "";
+        strncpy(j_imm17_0, immediateRef + (31 - 17), 18);
+        sprintf(j_immediate, "%c%.18s0", immediateRef[0], j_imm17_0);
         char imm10_1[11] = "";
         char imm19_12[9] = "";
         strncpy(imm10_1, j_immediate + (20 - 10), 10);
@@ -423,9 +425,10 @@ int encodeToFormat(FILE *fo, char *keyword, char *type, char *destination_regist
     else if (strcmp(type, "B_TYPE") == 0)
     {
         char b_immediate[13] = "";
-        char b_imm10_0[12] = "";
-        strncpy(b_imm10_0, immediateRef + (31 - 10), 11);
-        sprintf(b_immediate, "%c%.11s", immediateRef[0], b_imm10_0);
+        // same as J_TYPE: from instructions to bytes
+        char b_imm9_0[11] = "";
+        strncpy(b_imm9_0, immediateRef + (31 - 9), 10);
+        sprintf(b_immediate, "%c%.10s0", immediateRef[0], b_imm9_0);
         char imm10_5[7] = "";
         char imm4_1[5] = "";
         strncpy(imm10_5, b_immediate + (12 - 10), 6);
