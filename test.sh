@@ -191,7 +191,7 @@ fi
 (
     cd "$cpu_dir/cpu_pipeline"
     "$compiler" "${compiler_args[@]}" -g2012 -s cpu_program_tb \
-        -o "$build_dir/program.vvp" cpu_program_tb.v
+        -I "$cpu_dir/DMA" -o "$build_dir/program.vvp" cpu_program_tb.v
 )
 
 run_program() {

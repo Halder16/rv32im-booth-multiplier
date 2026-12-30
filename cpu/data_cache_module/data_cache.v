@@ -1,7 +1,8 @@
-module data_cache(CLK, RESET, BUSYWAIT, READ_WRITE, WRITEDATA, READDATA, ADDRESS, MEM_BUSYWAIT, MEM_READ, MEM_WRITE, MEM_READDATA, MEM_WRITEDATA, MEM_ADDRESS);
+module data_cache(CLK, RESET, BUSYWAIT, READ_WRITE, WRITEDATA, READDATA, ADDRESS, MEM_BUSYWAIT, MEM_READ, MEM_WRITE, MEM_READDATA, MEM_WRITEDATA, MEM_ADDRESS, FLUSH);
 
 //port declaration
 input CLK, RESET, MEM_BUSYWAIT;
+input FLUSH;    // 1 while the CPU asks for a flush
 input [3:0] READ_WRITE;
 input [31:0] WRITEDATA, ADDRESS;
 input [127:0] MEM_READDATA;
@@ -28,21 +29,30 @@ wire VALID_OUT, DIRTY_OUT;
 wire [127:0] DATA_OUT; // flattened 128-bit block
 wire [23:0] TAG_OUT;
 
-//Obtaining the stored values from the register array depending on the index
-assign #1 DATA_OUT = DATA[ADDRESS[7:4]];
-assign #1 VALID_OUT = VALID[ADDRESS[7:4]];
-assign #1 DIRTY_OUT = DIRTY[ADDRESS[7:4]];
-assign #1 TAG_OUT = TAG[ADDRESS[7:4]];
+//flush: go through the lines one at a time, from 15 down to 0
+parameter CACHE_LINES = 4'd15;
+reg [3:0] cache_counter;
+reg flush_done;     // remembers that this flush is finished, so the same sw doesn't start another one
+wire FLUSHING;
+
+//the line to look at: the counter's line during a flush, otherwise the CPU's
+wire [3:0] LINE = FLUSHING ? cache_counter : ADDRESS[7:4];
+
+//Obtaining the stored values from the register array depending on the line
+assign #1 DATA_OUT = DATA[LINE];
+assign #1 VALID_OUT = VALID[LINE];
+assign #1 DIRTY_OUT = DIRTY[LINE];
+assign #1 TAG_OUT = TAG[LINE];
 
 //tag compare and determining the hit status
 wire TAG_STATUS, HIT;
 assign #1 TAG_STATUS = (TAG_OUT == ADDRESS[31:8]) ? 1 : 0;
 assign HIT = VALID_OUT && TAG_STATUS;
 
-//wait whenever there is an access and its data is not in the cache yet
+//wait whenever there is an access and its data is not in the cache yet, or a flush isn't finished
 always @ (*)
 begin
-    if (READ_WRITE[3] && !HIT)
+    if ((READ_WRITE[3] && !HIT) || (FLUSH && !flush_done))
         BUSYWAIT = 1;
     else
         BUSYWAIT = 0;
@@ -156,8 +166,11 @@ begin
 end
 
 /* Cache Controller FSM Start */
-parameter IDLE = 2'b00, READ_MEM = 2'b10, WRITE_MEM = 2'b01, UPDATE_CACHE = 2'b11;
-reg [1:0] STATE, NEXT_STATE;
+parameter IDLE = 3'b000, READ_MEM = 3'b010, WRITE_MEM = 3'b001, UPDATE_CACHE = 3'b011;
+parameter CHECK = 3'b100, WRITE_RAM = 3'b101, LINE_DONE = 3'b110; // for the flush
+reg [2:0] STATE, NEXT_STATE;
+
+assign FLUSHING = (STATE == CHECK) || (STATE == WRITE_RAM) || (STATE == LINE_DONE);
 
 // combinational next state logic
 always @(*)
@@ -168,6 +181,8 @@ begin
                NEXT_STATE = READ_MEM;
             else if (READ_WRITE[3] && DIRTY_OUT && !HIT)
                 NEXT_STATE = WRITE_MEM;
+            else if (FLUSH && !flush_done)
+                NEXT_STATE = CHECK;
             else
                 NEXT_STATE = IDLE;
             
@@ -185,6 +200,27 @@ begin
 
         UPDATE_CACHE:
             NEXT_STATE = IDLE;
+
+        // is this line valid and dirty?
+        CHECK:
+            if (VALID_OUT && DIRTY_OUT)
+                NEXT_STATE = WRITE_RAM;
+            else
+                NEXT_STATE = LINE_DONE;
+
+        // write the line to RAM, and wait until RAM is done
+        WRITE_RAM:
+            if (!MEM_BUSYWAIT)
+                NEXT_STATE = LINE_DONE;
+            else
+                NEXT_STATE = WRITE_RAM;
+
+        // any lines left?
+        LINE_DONE:
+            if (cache_counter != 0)
+                NEXT_STATE = CHECK;
+            else
+                NEXT_STATE = IDLE;
             
     endcase
 end
@@ -226,6 +262,20 @@ begin
             VALID[ADDRESS[7:4]] = 1;
             TAG[ADDRESS[7:4]] = ADDRESS[31:8];
         end
+
+        CHECK, LINE_DONE:
+        begin
+            MEM_READ = 0;
+            MEM_WRITE = 0;
+        end
+
+        WRITE_RAM:
+        begin
+            MEM_READ = 0;
+            MEM_WRITE = 1;
+            MEM_ADDRESS = {TAG_OUT, cache_counter};
+            MEM_WRITEDATA = DATA_OUT;
+        end
             
     endcase
 end
@@ -233,10 +283,29 @@ end
 // sequential logic for state transitioning 
 always @ (posedge CLK or posedge RESET)
 begin
-    if(RESET)
+    if(RESET) begin
         STATE <= IDLE;
-    else
+        cache_counter <= CACHE_LINES;
+        flush_done <= 0;
+    end else begin
         STATE <= NEXT_STATE;
+
+        if (!FLUSH)
+            flush_done <= 0;    // the flush sw has left, so be ready for the next one
+
+        if (STATE == LINE_DONE) begin
+            // forget this line
+            VALID[cache_counter] <= 0;
+            DIRTY[cache_counter] <= 0;
+
+            if (cache_counter != 0)
+                cache_counter <= cache_counter - 1;
+            else begin
+                cache_counter <= CACHE_LINES;
+                flush_done <= 1;    // that was the last line
+            end
+        end
+    end
 end
 
 

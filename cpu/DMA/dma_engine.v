@@ -1,6 +1,6 @@
 //FSM + master port,
 /*
-    edge case: src < dst and (dst - src) / 4 < len
+    edge case: src < dst and (dst - src) / 16 < len
     is not handled here, some higher level orchestration
     may take care of it 
     (not my problem hah, he says, then he was shot 67 times)
@@ -14,8 +14,8 @@ module dma_engine (
     //master port stuff
     output reg [31:0] m_addr, //this address goes to memory
     output reg m_req, m_we,
-    output reg [31:0] m_wdata, //to write
-    input [31:0] m_rdata, //data read (as in "red") from mem
+    output reg [127:0] m_wdata, //to write
+    input [127:0] m_rdata, //data read (as in "red") from mem
 
     //
     input start, //would be a pulse
@@ -107,17 +107,17 @@ module dma_engine (
 
                             //inc bits decide!
                             if(src_inc_cpy && dst_inc_cpy) begin
-                                src_cpy <= src_cpy + 32'd4;
-                                dst_cpy <= dst_cpy + 32'd4;
-                                m_addr <= src_cpy + 4;
+                                src_cpy <= src_cpy + 32'd16;
+                                dst_cpy <= dst_cpy + 32'd16;
+                                m_addr <= src_cpy + 16;
                             end else if(!src_inc_cpy && dst_inc_cpy) begin //reads same
-                                // src_cpy <= src_cpy + 32'd4;
-                                dst_cpy <= dst_cpy + 32'd4;
+                                // src_cpy <= src_cpy + 32'd16;
+                                dst_cpy <= dst_cpy + 32'd16;
                                 m_addr <= src_cpy;
                             end else if(src_inc_cpy && !dst_inc_cpy) begin //writes same
-                                src_cpy <= src_cpy + 32'd4;
-                                // dst_cpy <= dst_cpy + 32'd4;
-                                m_addr <= src_cpy + 4;
+                                src_cpy <= src_cpy + 32'd16;
+                                // dst_cpy <= dst_cpy + 32'd16;
+                                m_addr <= src_cpy + 16;
                             end else
                                 m_addr <= src_cpy;
 

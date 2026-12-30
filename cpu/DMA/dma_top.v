@@ -15,8 +15,8 @@ module dma_top (
 
     output [31:0] m_addr, 
     output m_req, m_we, 
-    output [31:0] m_wdata, 
-    input [31:0] m_rdata,
+    output [127:0] m_wdata, 
+    input [127:0] m_rdata,
     input mem_busywait
 ); 
 
